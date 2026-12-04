@@ -4,14 +4,15 @@ import cv2
 import gradio as gr
 import numpy as np
 
-from config.settings import ATTEMPTS_DIR, CAMERA_INDEX, CHALLENGE_PHRASE, FACE_DISTANCE_THRESHOLD, VOICE_SIMILARITY_THRESHOLD
+from config.settings import ATTEMPTS_DIR, CHALLENGE_PHRASE, FACE_DISTANCE_THRESHOLD, VOICE_SIMILARITY_THRESHOLD
 from database.db import initialize_database, get_drivers, log_event, recent_events
 from authentication.face_auth import FaceAuthenticator
-from authentication.voice_auth import record_voice, voice_similarity
+from authentication.voice_auth import voice_similarity
 from authentication.registration import register_driver
 from security.telegram_alert import send_telegram_alert
 
 _face_model = None
+
 def _model():
     global _face_model
     if _face_model is None:
@@ -40,9 +41,11 @@ def _deny(frame, kind, message, driver=None):
         path)
     return f"❌ ACCESS DENIED\n{message}\n{notification}"
 
-def _verify(frame):
+def _verify(frame, voice_audio):
     if frame is None:
         return "Capture a webcam image first."
+    if voice_audio is None:
+        return f"Record your voice in the Voice verification box. Say: {CHALLENGE_PHRASE}"
     drivers = get_drivers()
     if not drivers:
         return "No drivers registered. Register face and voice first."
@@ -69,9 +72,7 @@ def _verify(frame):
     if not voice_path or not Path(voice_path).is_file():
         return _deny(frame, "voice_template_missing", "Face matched, but voice template is absent. Second factor denied.", name)
     try:
-        # A short prompted recording; this is not a certified liveness check.
-        audio = record_voice(5)
-        score = voice_similarity(audio, voice_path)
+        score = voice_similarity(voice_audio, voice_path)
     except Exception as exc:
         return _deny(frame, "voice_check_error", f"Face matched {name}; voice check failed: {exc}", name)
     if score < VOICE_SIMILARITY_THRESHOLD:
@@ -100,10 +101,13 @@ def build_interface():
             button.click(_enroll, [name, face, voice], result)
         with gr.Tab("Verify driver"):
             live = gr.Image(label="Capture live face", sources=["webcam"], type="numpy")
+            verify_voice = gr.Audio(
+                label=f'Voice verification — record: "{CHALLENGE_PHRASE}"',
+                sources=["microphone", "upload"], type="numpy")
             verify_button = gr.Button("Start face + voice verification", variant="primary")
             verify_result = gr.Textbox(label="Result", lines=4)
-            verify_button.click(_verify, live, verify_result)
-            gr.Markdown("When a registered face is detected, the app records five seconds of microphone audio. Speak the same phrase used during enrollment.")
+            verify_button.click(_verify, [live, verify_voice], verify_result)
+            gr.Markdown("Capture your face, record the prompted phrase in the voice box, then click the verification button. Both factors are required.")
         with gr.Tab("History"):
             table = gr.Dataframe(headers=["Timestamp (UTC)", "Driver", "Event", "Result / details"], interactive=False)
             refresh = gr.Button("Refresh history")
