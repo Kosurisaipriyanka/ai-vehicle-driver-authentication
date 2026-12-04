@@ -74,12 +74,12 @@ def _verify(frame, voice_audio):
     try:
         score = voice_similarity(voice_audio, voice_path)
     except Exception as exc:
-        return _deny(frame, "voice_check_error", f"Face matched {name}; voice check failed: {exc}", name)
+        return _deny(frame, "voice_check_error", f"Face matched {name}; speaker check failed: {exc}", name)
     if score < VOICE_SIMILARITY_THRESHOLD:
-        return _deny(frame, "voice_mismatch", f"Face matched {name}, but voice similarity={score:.3f}.", name)
+        return _deny(frame, "voice_mismatch", f"Face matched {name}, but speaker similarity={score:.3f} (threshold={VOICE_SIMILARITY_THRESHOLD:.2f}).", name)
     log_event("TWO_FACTOR_AUTH", "APPROVED",
-              f"Face distance={distance:.3f}; voice similarity={score:.3f}", name)
-    return f"✅ AUTHENTICATED: {name}\nFace distance: {distance:.3f}\nVoice similarity: {score:.3f}"
+              f"Face distance={distance:.3f}; speaker similarity={score:.3f}", name)
+    return f"✅ AUTHENTICATED: {name}\nFace distance: {distance:.3f}\nSpeaker similarity: {score:.3f}"
 
 def _events():
     rows = recent_events()
@@ -91,7 +91,7 @@ def _events():
 def build_interface():
     initialize_database()
     with gr.Blocks(title="AI Driver Authentication") as app:
-        gr.Markdown("# AI Vehicle Driver Authentication\nLocal two-factor face + voice verification with Telegram alerts.")
+        gr.Markdown("# AI Vehicle Driver Authentication\nLocal two-factor face + speaker verification with Telegram alerts.")
         with gr.Tab("Register driver"):
             name = gr.Textbox(label="Driver name")
             face = gr.Image(label="Face photo", sources=["webcam", "upload"], type="numpy")
@@ -112,5 +112,5 @@ def build_interface():
             table = gr.Dataframe(headers=["Timestamp (UTC)", "Driver", "Event", "Result / details"], interactive=False)
             refresh = gr.Button("Refresh history")
             refresh.click(_events, outputs=table)
-        gr.Markdown("**Prototype only:** no vehicle or ignition integration. The voice method is a simple MFCC baseline; validate thresholds and spoof resistance before research or deployment.")
+        gr.Markdown("**Prototype only:** no vehicle or ignition integration. Voice matching uses ECAPA-TDNN speaker embeddings; calibrate with multiple genuine and impostor recordings. It is not production-grade or replay-proof.")
     return app
