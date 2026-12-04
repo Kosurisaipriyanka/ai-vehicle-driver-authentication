@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.db
+*.sqlite3
+data/registered_drivers/*
+!data/registered_drivers/.gitkeep
+data/unauthorized_attempts/*
+!data/unauthorized_attempts/.gitkeep
+.pytest_cache/
